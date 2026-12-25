@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cho‘l poygasi</title>
+<meta name="claude:search" content="3D poyga o‘yini: cho‘l yo‘lida mashinani chapga va o‘ngga boshqarib, boshqa mashinalardan qochasiz. Tezlik asta oshadi va eng yaxshi natija saqlanadi.">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0;overflow:hidden;background:#e98a5b;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0}
+#hud{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;font-weight:800;font-size:20px;text-shadow:0 2px 4px #0008}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#23304acc;text-align:center;padding:20px}
+h1{margin:0;font-size:44px;font-weight:900;font-style:italic}
+p{margin:0}
+button{font:800 20px system-ui;border:0;border-radius:12px;padding:14px 36px;background:#ffd23f;color:#23304a}
+</style>
+</head>
+<body>
+<div id="hud"><span id="s">0 m</span><span id="v">0 km/soat</span></div>
+<div id="menu"><h1 id="t">Cho‘l poygasi</h1><p id="m">Ekranning chap yoki o‘ng tomonini bosib turing. Kompyuterda ← → tugmalari.</p><button id="go">Boshlash</button></div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.isVersionAtLeast("7.7"))tg.disableVerticalSwipes();}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xe98a5b);S.fog=new THREE.Fog(0xe98a5b,40,140);
+const C=new THREE.PerspectiveCamera(65,1,.1,300);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.fov=C.aspect<1?78:60;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new THREE.HemisphereLight(0xfff0dd,0x664433,1));
+const sun=new THREE.DirectionalLight(0xffddaa,.6);sun.position.set(-5,10,5);S.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function box(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);(p||S).add(m);return m}
+box(300,.1,400,0xd9a066,0,-.1,-150);
+box(10,.1,400,0x3a3d4a,0,0,-150);
+box(.2,.12,400,0xffffff,-4.8,0,-150);box(.2,.12,400,0xffffff,4.8,0,-150);
+const move=[];
+for(let i=0;i<30;i++)for(const x of[-1.6,1.6])move.push(box(.15,.12,3,0xffffff,x,.01,-i*6));
+for(let i=0;i<24;i++){
+ const g=new THREE.Group(),h=1.5+Math.random()*2;
+ box(.5,h,.5,0x3f7d4e,0,h/2,0,g);box(1.4,.3,.3,0x3f7d4e,0,h*.6,0,g);box(.3,.8,.3,0x3f7d4e,.6,h*.6+.4,0,g);
+ g.position.set((i%2?1:-1)*(7+Math.random()*14),0,-i*7);S.add(g);move.push(g)}
+function car(c){
+ const g=new THREE.Group();
+ box(1.7,.55,3.2,c,0,.6,0,g);box(1.4,.55,1.5,0x23304a,0,1.1,.2,g);box(1.45,.1,1.2,c,0,1.42,.3,g);
+ for(const x of[-.9,.9])for(const z of[-1,1])box(.3,.6,.7,0x111418,x,.35,z,g);
+ for(const x of[-.55,.55])box(.35,.15,.05,0xff3020,x,.7,1.62,g);
+ S.add(g);return g}
+const me=car(0xffd23f);
+const foes=[0x2a9d8f,0xd62839,0xf4f4f4,0x5a4fcf,0x2274a5].map(car);
+const lanes=[-3.2,0,3.2];
+let run=false,dist=0,speed=0,dir=0,best=0,last=0;
+try{best=+localStorage.getItem('best')||0}catch(e){}
+function reset(){dist=0;speed=22;me.position.set(0,0,0);
+ foes.forEach((f,i)=>f.position.set(lanes[Math.floor(Math.random()*3)],0,-35-i*24))}
+reset();
+$('go').onclick=()=>{reset();run=true;dir=0;$('menu').style.display='none'};
+const press=e=>{if(run)dir=e.clientX<innerWidth/2?-1:1};
+addEventListener('pointerdown',press);
+addEventListener('pointerup',()=>dir=0);addEventListener('pointercancel',()=>dir=0);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')dir=-1;if(e.key==='ArrowRight')dir=1});
+addEventListener('keyup',e=>{if(e.key.startsWith('Arrow'))dir=0});
+function crash(){run=false;const d=Math.floor(dist);best=Math.max(best,d);
+ try{localStorage.setItem('best',best)}catch(e){}
+ $('t').textContent='To‘qnashuv';$('m').textContent=`Natija: ${d} m. Eng yaxshisi: ${best} m.`;
+ $('go').textContent='Qayta o‘ynash';$('menu').style.display='flex'}
+function loop(t){
+ const dt=Math.min((t-last)/1000||0,.05);last=t;
+ if(run){
+  speed=Math.min(speed+dt*.8,60);dist+=speed*dt;
+  me.position.x=Math.max(-3.9,Math.min(3.9,me.position.x+dir*9*dt));
+  me.rotation.y=-dir*.12;
+  for(const o of move){o.position.z+=speed*dt;if(o.position.z>10)o.position.z-=o.isGroup?168:180}
+  for(const f of foes){
+   f.position.z+=speed*.65*dt;
+   if(f.position.z>12){f.position.z=Math.min(...foes.map(a=>a.position.z))-24;f.position.x=lanes[Math.floor(Math.random()*3)]}
+   if(Math.abs(f.position.x-me.position.x)<1.65&&Math.abs(f.position.z)<3)crash()}
+ }
+ $('s').textContent=Math.floor(dist)+' m';$('v').textContent=(run?Math.round(speed*3.6):0)+' km/soat';
+ C.position.set(me.position.x*.6,4.2,7.5);C.lookAt(me.position.x*.6,1,-6);
+ R.render(S,C);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
